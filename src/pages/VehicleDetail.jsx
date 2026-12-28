@@ -15,6 +15,8 @@ import {
   X,
 } from 'lucide-react';
 import Modal from '../components/Modal.jsx';
+import LogMovementModal from '../components/LogMovementModal.jsx';
+import VehicleTypeBadge from '../components/VehicleTypeBadge.jsx';
 import { useAppState } from '../App.jsx';
 
 const DEFAULT_MOVEMENTS = [
@@ -81,12 +83,33 @@ const DEFAULT_INSPECTION_PHOTOS = [
 export default function VehicleDetail() {
   const navigate = useNavigate();
   const { chassis } = useParams();
-  const { vehicles, yards, showToast } = useAppState();
+  const { vehicles, yards, movements, showToast } = useAppState();
   const fileInputRef = useRef(null);
 
   const vehicle =
     vehicles.find((v) => v.chassis === chassis) ||
     vehicles[0];
+
+  const vehicleMovements = movements.filter((m) => m.chassis === vehicle.chassis);
+  const displayMovements =
+    vehicleMovements.length > 0
+      ? vehicleMovements.map((m) => ({
+          id: m.id,
+          time: m.time,
+          title: `${m.moveType}${m.note ? ` — ${m.note}` : ''}`,
+          location: `${m.fromYard} · Lane ${m.fromLane}${m.fromBay && m.fromBay !== '—' ? ` (${m.fromBay})` : ''}`,
+          subNote: `→ ${m.toYard} · Lane ${m.toLane}${m.toBay && m.toBay !== '—' ? ` (${m.toBay})` : ''}`,
+          driver: m.driverName ? `Driver: ${m.driverName}${m.driverPhone && m.driverPhone !== '—' ? ` (${m.driverPhone})` : ''}` : null,
+          person: m.user,
+        }))
+      : DEFAULT_MOVEMENTS;
+
+  const statusPillCls =
+    vehicle.status === 'In Yard'
+      ? 'status-in-yard'
+      : vehicle.status === 'Ordered'
+      ? 'status-ordered'
+      : 'status-in-transit';
 
   const [activeTab, setActiveTab] = useState('overview');
   const [photos, setPhotos] = useState(DEFAULT_INSPECTION_PHOTOS);
@@ -195,10 +218,11 @@ export default function VehicleDetail() {
 
                 {/* Top-left Status Pills matching screenshot */}
                 <div className="vd-photo-badges-tl">
-                  <span className="status-pill status-in-yard">{vehicle.status}</span>
+                  <span className={`status-pill ${statusPillCls}`}>{vehicle.status}</span>
                   <span className="status-pill vd-aging-pill">
                     {vehicle.agingDays} days aging
                   </span>
+                  <VehicleTypeBadge type={vehicle.type || 'New'} />
                 </div>
 
                 {/* Top-right Check-in Photo Counter */}
@@ -298,7 +322,7 @@ export default function VehicleDetail() {
                     <div>
                       <h3 className="vd-panel-title">Movement History</h3>
                       <div className="vd-timeline">
-                        {DEFAULT_MOVEMENTS.map((m) => (
+                        {displayMovements.map((m) => (
                           <div key={m.id} className="vd-timeline-item">
                             <span className="vd-timeline-dot" />
                             <div className="vd-timeline-time">{m.time}</div>
@@ -336,7 +360,7 @@ export default function VehicleDetail() {
                   <div>
                     <h3 className="vd-panel-title">Complete Movement History</h3>
                     <div className="vd-timeline" style={{ marginTop: 14 }}>
-                      {DEFAULT_MOVEMENTS.map((m) => (
+                      {displayMovements.map((m) => (
                         <div key={m.id} className="vd-timeline-item">
                           <span className="vd-timeline-dot" />
                           <div className="vd-timeline-time">{m.time}</div>
@@ -434,9 +458,25 @@ export default function VehicleDetail() {
               <h3 className="vd-side-title">Key Specifications</h3>
               <div className="vd-spec-list">
                 <div className="vd-spec-row">
+                  <span>Vehicle Type</span>
+                  <VehicleTypeBadge type={vehicle.type || 'New'} />
+                </div>
+                <div className="vd-spec-row">
                   <span>Chassis No.</span>
                   <strong className="tabular-nums">{vehicle.chassis}</strong>
                 </div>
+                {vehicle.regNo && (
+                  <div className="vd-spec-row">
+                    <span>Reg. Plate</span>
+                    <strong className="tabular-nums">{vehicle.regNo}</strong>
+                  </div>
+                )}
+                {vehicle.odometer && (
+                  <div className="vd-spec-row">
+                    <span>Odometer</span>
+                    <strong className="tabular-nums">{vehicle.odometer}</strong>
+                  </div>
+                )}
                 <div className="vd-spec-row">
                   <span>Color</span>
                   <strong>{vehicle.color}</strong>
@@ -552,16 +592,18 @@ export default function VehicleDetail() {
         </div>
       )}
 
-      {/* Action Modal (Edit / Transfer / Move Vehicle) */}
+      {/* Real Movement / Transfer Modal */}
+      <LogMovementModal
+        open={modalMode === 'transfer' || modalMode === 'move'}
+        onClose={() => setModalMode(null)}
+        initialVehicle={vehicle}
+        defaultMoveType={modalMode === 'transfer' ? 'Branch Transfer' : 'Bay Move'}
+      />
+
+      {/* Edit Vehicle Spec Modal */}
       <Modal
-        open={Boolean(modalMode)}
-        title={
-          modalMode === 'edit'
-            ? `Edit ${vehicle.model}`
-            : modalMode === 'transfer'
-            ? `Transfer ${vehicle.model}`
-            : `Move ${vehicle.model}`
-        }
+        open={modalMode === 'edit'}
+        title={`Edit ${vehicle.model}`}
         onClose={() => setModalMode(null)}
         footer={
           <>
@@ -572,16 +614,10 @@ export default function VehicleDetail() {
               className="btn btn-danger"
               onClick={() => {
                 setModalMode(null);
-                showToast(
-                  modalMode === 'edit'
-                    ? 'Vehicle specifications saved'
-                    : modalMode === 'transfer'
-                    ? 'Branch transfer initiated'
-                    : `Vehicle moved to ${targetYard}, Lane ${targetLane}`
-                );
+                showToast('Vehicle specifications saved');
               }}
             >
-              Confirm
+              Save Changes
             </button>
           </>
         }
@@ -591,7 +627,7 @@ export default function VehicleDetail() {
           <input type="text" value={vehicle.chassis} readOnly />
         </div>
         <div className="form-field">
-          <label>Destination Yard</label>
+          <label>Current Yard</label>
           <select value={targetYard} onChange={(e) => setTargetYard(e.target.value)}>
             {yards.map((y) => (
               <option key={y.id} value={y.name}>
@@ -601,7 +637,7 @@ export default function VehicleDetail() {
           </select>
         </div>
         <div className="form-field">
-          <label>Destination Lane</label>
+          <label>Current Lane</label>
           <input
             type="text"
             value={targetLane}

@@ -20,6 +20,9 @@ import {
 } from 'lucide-react';
 import DonutGauge from '../components/DonutGauge.jsx';
 import Modal from '../components/Modal.jsx';
+import LogMovementModal from '../components/LogMovementModal.jsx';
+import VehicleTypeBadge from '../components/VehicleTypeBadge.jsx';
+import VehicleIdentifyModal from '../components/VehicleIdentifyModal.jsx';
 import { useAppState } from '../App.jsx';
 
 const KPI_CARDS = [
@@ -100,8 +103,17 @@ const KPI_CARDS = [
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { yards, selectedBranch, showToast } = useAppState();
+  const { yards, vehicles, setVehicles, selectedBranch, showToast } = useAppState();
   const [quickModal, setQuickModal] = useState(null);
+
+  const typeCounts = vehicles.reduce(
+    (acc, v) => {
+      const t = v.type || 'New';
+      acc[t] = (acc[t] || 0) + 1;
+      return acc;
+    },
+    { New: 0, Used: 0, 'Test Drive': 0 }
+  );
 
   const visibleYards =
     selectedBranch === 'All Branches'
@@ -142,7 +154,7 @@ export default function Dashboard() {
       Icon: Plus,
       iconColor: '#dc2626',
       iconBg: '#fef2f2',
-      onClick: () => navigate('/inventory'),
+      onClick: () => setQuickModal('identify'),
     },
     {
       label: 'Onboard User',
@@ -195,9 +207,25 @@ export default function Dashboard() {
               <h2 className="section-card-title">Yard Overview</h2>
               <p className="section-card-sub">Live occupancy across all yards</p>
             </div>
-            <Link to="/yard-map" className="view-details-link">
-              View details <ChevronRight size={14} strokeWidth={2.2} />
-            </Link>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div className="dash-type-pills">
+                {['New', 'Used', 'Test Drive'].map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    className="dash-type-pill-btn"
+                    onClick={() => navigate(`/inventory?type=${encodeURIComponent(t)}`)}
+                    title={`View ${t} vehicles in Inventory`}
+                  >
+                    <VehicleTypeBadge type={t} compact />
+                    <strong className="tabular-nums">{typeCounts[t]}</strong>
+                  </button>
+                ))}
+              </div>
+              <Link to="/yard-map" className="view-details-link">
+                View details <ChevronRight size={14} strokeWidth={2.2} />
+              </Link>
+            </div>
           </div>
 
           <div className="yard-donut-grid">
@@ -314,46 +342,19 @@ export default function Dashboard() {
         </div>
       </Modal>
 
-      <Modal
+      <LogMovementModal
         open={quickModal === 'move'}
-        title="Move Vehicle"
         onClose={() => setQuickModal(null)}
-        footer={
-          <>
-            <button className="btn btn-outline" onClick={() => setQuickModal(null)}>
-              Cancel
-            </button>
-            <button
-              className="btn btn-danger"
-              onClick={() => {
-                setQuickModal(null);
-                showToast('Vehicle moved to target lane');
-              }}
-            >
-              Confirm Move
-            </button>
-          </>
-        }
-      >
-        <div className="form-field">
-          <label>Chassis No.</label>
-          <input type="text" defaultValue="MBJAB3EM904595203" />
-        </div>
-        <div className="form-field">
-          <label>Destination Yard</label>
-          <select defaultValue="Yard 1">
-            {yards.map((y) => (
-              <option key={y.id} value={y.name}>
-                {y.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="form-field">
-          <label>Destination Lane</label>
-          <input type="text" defaultValue="Lane B" />
-        </div>
-      </Modal>
+      />
+
+      <VehicleIdentifyModal
+        open={quickModal === 'identify'}
+        onClose={() => setQuickModal(null)}
+        onAddVehicle={(vehicle) => {
+          setVehicles((prev) => [vehicle, ...prev]);
+          showToast(`${vehicle.type} vehicle (${vehicle.chassis}) added as Ordered`);
+        }}
+      />
     </>
   );
 }

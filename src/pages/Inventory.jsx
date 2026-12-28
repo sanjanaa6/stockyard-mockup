@@ -1,5 +1,5 @@
-import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Car,
   Activity,
@@ -14,7 +14,8 @@ import {
   Download,
   Plus,
 } from 'lucide-react';
-import Modal from '../components/Modal.jsx';
+import VehicleTypeBadge from '../components/VehicleTypeBadge.jsx';
+import VehicleIdentifyModal from '../components/VehicleIdentifyModal.jsx';
 import { useAppState } from '../App.jsx';
 
 const INVENTORY_KPIS = [
@@ -27,26 +28,39 @@ const INVENTORY_KPIS = [
   { label: 'DELIVERED TO CUSTOMER', value: '1,241', valueColor: '#0f172a', sub: 'Left inventory', iconBg: '#ede9fe', iconColor: '#7c3aed', Icon: CheckCircle2, multiline: true },
 ];
 
+const CATEGORY_TABS = ['All', 'New', 'Used', 'Test Drive'];
+
 export default function Inventory() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { vehicles, setVehicles, selectedBranch, showToast } = useAppState();
   const [query, setQuery] = useState('');
+  const [typeFilter, setTypeFilter] = useState(() => {
+    const param = searchParams.get('type');
+    return CATEGORY_TABS.includes(param) ? param : 'All';
+  });
   const [statusFilter, setStatusFilter] = useState('All');
   const [showFilters, setShowFilters] = useState(false);
   const [sortCol, setSortCol] = useState(null);
   const [sortAsc, setSortAsc] = useState(true);
-  const [addOpen, setAddOpen] = useState(false);
-  const [form, setForm] = useState({
-    chassis: '',
-    model: 'INNOVA HYCROSS',
-    color: 'PLATINUM WHITE PEARL',
-    branch: 'Hosur Road Stock Yard',
-    yard: 'Yard 1',
-    lane: 'A',
-    keyNo: '',
-    keyColor: 'BLUE',
-    status: 'In Yard',
-  });
+  const [identifyOpen, setIdentifyOpen] = useState(false);
+
+  useEffect(() => {
+    const param = searchParams.get('type');
+    if (param && CATEGORY_TABS.includes(param)) {
+      setTypeFilter(param);
+    }
+  }, [searchParams]);
+
+  const handleSelectType = (nextType) => {
+    setTypeFilter(nextType);
+    if (nextType === 'All') {
+      searchParams.delete('type');
+      setSearchParams(searchParams, { replace: true });
+    } else {
+      setSearchParams({ type: nextType }, { replace: true });
+    }
+  };
 
   const handleSort = (col) => {
     if (sortCol === col) {
@@ -57,10 +71,24 @@ export default function Inventory() {
     }
   };
 
+  const branchScoped = useMemo(() => {
+    if (selectedBranch === 'All Branches') return vehicles;
+    return vehicles.filter((v) => v.branch.toLowerCase() === selectedBranch.toLowerCase());
+  }, [vehicles, selectedBranch]);
+
+  const counts = useMemo(() => {
+    const c = { All: branchScoped.length, New: 0, Used: 0, 'Test Drive': 0 };
+    branchScoped.forEach((v) => {
+      const t = v.type || 'New';
+      c[t] = (c[t] || 0) + 1;
+    });
+    return c;
+  }, [branchScoped]);
+
   const filtered = useMemo(() => {
-    let rows = [...vehicles];
-    if (selectedBranch !== 'All Branches') {
-      rows = rows.filter((v) => v.branch.toLowerCase() === selectedBranch.toLowerCase());
+    let rows = [...branchScoped];
+    if (typeFilter !== 'All') {
+      rows = rows.filter((v) => (v.type || 'New') === typeFilter);
     }
     if (statusFilter !== 'All') {
       rows = rows.filter((v) => v.status === statusFilter);
@@ -70,6 +98,7 @@ export default function Inventory() {
       rows = rows.filter(
         (v) =>
           v.chassis.toLowerCase().includes(q) ||
+          (v.regNo || '').toLowerCase().includes(q) ||
           v.model.toLowerCase().includes(q) ||
           v.yard.toLowerCase().includes(q) ||
           v.lane.toLowerCase().includes(q) ||
@@ -86,36 +115,12 @@ export default function Inventory() {
       });
     }
     return rows;
-  }, [vehicles, selectedBranch, statusFilter, query, sortCol, sortAsc]);
+  }, [branchScoped, typeFilter, statusFilter, query, sortCol, sortAsc]);
 
-  const handleAddVehicle = (e) => {
-    e.preventDefault();
-    if (!form.chassis.trim()) {
-      showToast('Please enter a Chassis No.');
-      return;
-    }
-    const dotMap = { BLUE: '#2563eb', YELLOW: '#eab308', RED: '#dc2626', GREEN: '#16a34a', PINK: '#ec4899' };
-    setVehicles((prev) => [
-      {
-        chassis: form.chassis.trim().toUpperCase(),
-        model: form.model.toUpperCase(),
-        color: form.color.toUpperCase(),
-        colorDot: '#cbd5e1',
-        branch: form.branch,
-        yard: form.yard,
-        lane: form.lane,
-        keyNo: form.keyNo || String(Math.floor(80000 + Math.random() * 9999)),
-        keyColor: form.keyColor,
-        keyColorDot: dotMap[form.keyColor] || '#2563eb',
-        status: form.status,
-        aging: '0d',
-        agingDays: 0,
-      },
-      ...prev,
-    ]);
-    setAddOpen(false);
-    setForm((f) => ({ ...f, chassis: '', keyNo: '' }));
-    showToast('Vehicle added to inventory');
+  const handleAddVehicle = (vehicle) => {
+    setVehicles((prev) => [vehicle, ...prev]);
+    handleSelectType('All');
+    showToast(`${vehicle.type} vehicle (${vehicle.chassis}) added as Ordered`);
   };
 
   return (
@@ -145,13 +150,47 @@ export default function Inventory() {
         })}
       </section>
 
+      {/* Segregation Tabs: All / New / Used / Test Drive */}
+      <div className="inv-seg-row">
+        <div className="segmented-tabs inv-seg-tabs" role="tablist" aria-label="Filter by vehicle category">
+          {CATEGORY_TABS.map((tab) => {
+            const active = typeFilter === tab;
+            return (
+              <button
+                key={tab}
+                role="tab"
+                aria-selected={active}
+                className={`segmented-tab inv-seg-tab ${active ? 'active' : ''}`}
+                onClick={() => handleSelectType(tab)}
+              >
+                {tab !== 'All' && (
+                  <span
+                    className="vtype-dot"
+                    style={{
+                      background:
+                        tab === 'New' ? '#4f46e5' : tab === 'Used' ? '#9333ea' : '#0d9488',
+                    }}
+                  />
+                )}
+                <span>{tab}</span>
+                <span className={`inv-seg-count ${active ? 'active' : ''}`}>{counts[tab]}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <span className="inv-seg-hint">
+          Click any vehicle row to open details &amp; 4-side inspection photos
+        </span>
+      </div>
+
       <section className="toolbar-row">
         <div className="search-box">
           <Search size={15} className="search-box-icon" />
           <input
             type="text"
             className="search-input"
-            placeholder="Search chassis, model, yard, lane..."
+            placeholder="Search chassis, reg. plate, model, yard, lane..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -175,7 +214,7 @@ export default function Inventory() {
         >
           <Download size={14} /> Export
         </button>
-        <button className="btn btn-outline" onClick={() => setAddOpen(true)}>
+        <button className="btn btn-outline" onClick={() => setIdentifyOpen(true)}>
           <Plus size={14} /> Add Vehicle
         </button>
       </section>
@@ -217,6 +256,9 @@ export default function Inventory() {
                 <th className="sortable" onClick={() => handleSort('chassis')}>
                   Chassis No. <span className="sort-arrows">↕</span>
                 </th>
+                <th className="sortable" onClick={() => handleSort('type')}>
+                  Type <span className="sort-arrows">↕</span>
+                </th>
                 <th className="sortable" onClick={() => handleSort('model')}>
                   Model <span className="sort-arrows">↕</span>
                 </th>
@@ -252,14 +294,19 @@ export default function Inventory() {
                   style={{ cursor: 'pointer' }}
                   title="Open vehicle details & photo inspection"
                 >
-                  <td className="chassis-cell">{row.chassis}</td>
+                  <td className="chassis-cell">
+                    <div>{row.chassis}</div>
+                    {row.regNo && (
+                      <div className="reg-plate-mini tabular-nums">{row.regNo}</div>
+                    )}
+                  </td>
+                  <td>
+                    <VehicleTypeBadge type={row.type || 'New'} />
+                  </td>
                   <td className="model-cell">{row.model}</td>
                   <td>
                     <span className="color-dot-cell">
-                      <span
-                        className="color-dot"
-                        style={{ background: row.colorDot }}
-                      />
+                      <span className="color-dot" style={{ background: row.colorDot }} />
                       <span>{row.color}</span>
                     </span>
                   </td>
@@ -270,10 +317,7 @@ export default function Inventory() {
                   <td>
                     {row.keyColor ? (
                       <span className="color-dot-cell" style={{ whiteSpace: 'nowrap' }}>
-                        <span
-                          className="color-dot"
-                          style={{ background: row.keyColorDot }}
-                        />
+                        <span className="color-dot" style={{ background: row.keyColorDot }} />
                         <span>{row.keyColor}</span>
                       </span>
                     ) : (
@@ -283,7 +327,11 @@ export default function Inventory() {
                   <td>
                     <span
                       className={`status-pill ${
-                        row.status === 'In Yard' ? 'status-in-yard' : 'status-in-transit'
+                        row.status === 'In Yard'
+                          ? 'status-in-yard'
+                          : row.status === 'Ordered'
+                          ? 'status-ordered'
+                          : 'status-in-transit'
                       }`}
                     >
                       {row.status}
@@ -294,8 +342,8 @@ export default function Inventory() {
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={10} style={{ textAlign: 'center', padding: 32, color: '#64748b' }}>
-                    No vehicles match your search or filters.
+                  <td colSpan={11} style={{ textAlign: 'center', padding: 32, color: '#64748b' }}>
+                    No vehicles match your search or category filter.
                   </td>
                 </tr>
               )}
@@ -304,81 +352,11 @@ export default function Inventory() {
         </div>
       </section>
 
-      <Modal
-        open={addOpen}
-        title="Add Vehicle"
-        onClose={() => setAddOpen(false)}
-        footer={
-          <>
-            <button className="btn btn-outline" onClick={() => setAddOpen(false)}>
-              Cancel
-            </button>
-            <button className="btn btn-danger" onClick={handleAddVehicle}>
-              Add Vehicle
-            </button>
-          </>
-        }
-      >
-        <div className="form-field">
-          <label>Chassis No.</label>
-          <input
-            type="text"
-            placeholder="e.g. MBJAB3EM904595299"
-            value={form.chassis}
-            onChange={(e) => setForm({ ...form, chassis: e.target.value })}
-          />
-        </div>
-        <div className="form-field">
-          <label>Model</label>
-          <input
-            type="text"
-            value={form.model}
-            onChange={(e) => setForm({ ...form, model: e.target.value })}
-          />
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-          <div className="form-field">
-            <label>Yard</label>
-            <input
-              type="text"
-              value={form.yard}
-              onChange={(e) => setForm({ ...form, yard: e.target.value })}
-            />
-          </div>
-          <div className="form-field">
-            <label>Lane</label>
-            <input
-              type="text"
-              value={form.lane}
-              onChange={(e) => setForm({ ...form, lane: e.target.value })}
-            />
-          </div>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-          <div className="form-field">
-            <label>Key No.</label>
-            <input
-              type="text"
-              placeholder="e.g. 88104"
-              value={form.keyNo}
-              onChange={(e) => setForm({ ...form, keyNo: e.target.value })}
-            />
-          </div>
-          <div className="form-field">
-            <label>Key Color</label>
-            <select
-              value={form.keyColor}
-              onChange={(e) => setForm({ ...form, keyColor: e.target.value })}
-            >
-              <option value="BLUE">BLUE</option>
-              <option value="YELLOW">YELLOW</option>
-              <option value="PINK">PINK</option>
-              <option value="GREEN">GREEN</option>
-              <option value="RED">RED</option>
-            </select>
-          </div>
-        </div>
-      </Modal>
+      <VehicleIdentifyModal
+        open={identifyOpen}
+        onClose={() => setIdentifyOpen(false)}
+        onAddVehicle={handleAddVehicle}
+      />
     </>
   );
 }

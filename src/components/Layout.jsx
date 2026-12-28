@@ -5,6 +5,7 @@ import {
   Box,
   Map,
   KeyRound,
+  ArrowLeftRight,
   BarChart3,
   Users,
   Settings,
@@ -36,6 +37,12 @@ const PAGE_META = {
     subtitle: 'Lane-level layout — vehicles organised by model per lane',
     showBranch: true,
     showTimeframe: false,
+  },
+  '/movements': {
+    title: 'Movement Tracking',
+    subtitle: 'Bay moves and yard transfers with driver, user, and time history',
+    showBranch: true,
+    showTimeframe: true,
   },
   '/key-management': {
     title: 'Key Management',
@@ -166,6 +173,11 @@ export default function Layout({ children }) {
           <NavLink to="/yard-map" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
             <Map size={17} strokeWidth={1.9} />
             {!collapsed && <span>Yard Map</span>}
+          </NavLink>
+
+          <NavLink to="/movements" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
+            <ArrowLeftRight size={17} strokeWidth={1.9} />
+            {!collapsed && <span>Movements</span>}
           </NavLink>
 
           <NavLink to="/key-management" className={({ isActive }) => `sidebar-link ${isActive ? 'active' : ''}`}>
