@@ -11,7 +11,6 @@ import {
   X,
   AlertTriangle,
   MessageSquarePlus,
-  Send,
   Building2,
   Clock,
   User,
@@ -70,24 +69,10 @@ const INITIAL_INSPECTIONS = [
     inspector: 'Pradeep',
     odometer: '28 km',
     photos: SIDES.map((s) => ({ ...s })),
-    comments: [
-      {
-        id: 'c-204-1',
-        angle: 'Rear',
-        isDamage: true,
-        text: 'Minor hairline scratch noticed on rear bumper left corner after transit from KP ROAD.',
-        author: 'Pradeep',
-        time: 'Dec 24, 03:55 PM',
-      },
-      {
-        id: 'c-204-2',
-        angle: 'General',
-        isDamage: false,
-        text: 'All 4 sides captured cleanly. Windshield and interiors OK.',
-        author: 'Pradeep',
-        time: 'Dec 24, 03:56 PM',
-      },
-    ],
+    hasDamage: true,
+    damageAngle: 'Rear',
+    damageComment:
+      'Minor hairline scratch noticed on rear bumper left corner after transit from KP ROAD.',
   },
   {
     id: 'INS-198',
@@ -100,16 +85,9 @@ const INITIAL_INSPECTIONS = [
     inspector: 'Pramod s',
     odometer: '12 km',
     photos: SIDES.map((s) => ({ ...s })),
-    comments: [
-      {
-        id: 'c-198-1',
-        angle: 'General',
-        isDamage: false,
-        text: 'Received fresh from OEM carrier. No dents, scratches, or paint issues observed.',
-        author: 'Pramod s',
-        time: 'Dec 24, 06:15 AM',
-      },
-    ],
+    hasDamage: false,
+    damageAngle: null,
+    damageComment: '',
   },
 ];
 
@@ -165,22 +143,17 @@ export default function VehicleDetail() {
   const [targetYard, setTargetYard] = useState(vehicle.yard);
   const [targetLane, setTargetLane] = useState(vehicle.lane);
 
-  // Per-inspection comment composer state
-  const [commentDrafts, setCommentDrafts] = useState({});
   const [newInsForm, setNewInsForm] = useState({
     yard: vehicle.yard !== '—' ? vehicle.yard : yards[0]?.name || 'Yard 1',
     lane: vehicle.lane !== '—' ? vehicle.lane : 'A',
     inspector: 'Test Admin (Web)',
     odometer: '42 km',
-    angle: 'General',
-    isDamage: false,
-    comment: '',
+    hasDamage: false,
+    damageAngle: 'Front',
+    damageComment: '',
   });
 
-  const totalDamageCount = inspections.reduce(
-    (sum, ins) => sum + ins.comments.filter((c) => c.isDamage).length,
-    0
-  );
+  const totalDamageCount = inspections.filter((ins) => ins.hasDamage).length;
 
   const triggerUpload = (insId, side) => {
     setUploadTarget({ insId, side });
@@ -209,50 +182,11 @@ export default function VehicleDetail() {
     showToast(`Updated ${uploadTarget.side.toUpperCase()} photo`);
   };
 
-  const getDraft = (insId) =>
-    commentDrafts[insId] || { open: false, text: '', angle: 'General', isDamage: false };
-
-  const updateDraft = (insId, patch) => {
-    setCommentDrafts((prev) => ({
-      ...prev,
-      [insId]: { ...getDraft(insId), ...patch },
-    }));
-  };
-
-  const submitComment = (insId) => {
-    const draft = getDraft(insId);
-    const text = draft.text.trim();
-    if (!text) return;
-    const now = new Date();
-    const timeStr = `${now.toLocaleString('en-US', { month: 'short' })} ${now.getDate()}, ${now.toLocaleString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`;
-    setInspections((prev) =>
-      prev.map((ins) =>
-        ins.id === insId
-          ? {
-              ...ins,
-              comments: [
-                ...ins.comments,
-                {
-                  id: `c-${Date.now()}`,
-                  angle: draft.angle,
-                  isDamage: draft.isDamage,
-                  text,
-                  author: 'Test Admin (Web)',
-                  time: timeStr,
-                },
-              ],
-            }
-          : ins
-      )
-    );
-    updateDraft(insId, { text: '', angle: 'General', isDamage: false, open: false });
-    showToast(draft.isDamage ? 'Damage comment recorded' : 'Inspection comment added');
-  };
-
   const handleCreateInspection = () => {
     const yardObj = yards.find((y) => y.name === newInsForm.yard);
     const now = new Date();
     const timeStr = `${now.toLocaleString('en-US', { month: 'short' })} ${now.getDate()}, ${now.toLocaleString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`;
+    const hasDamage = Boolean(newInsForm.hasDamage);
     const newEntry = {
       id: `INS-${Math.floor(210 + Math.random() * 700)}`,
       eventLabel: 'Branch Transfer Check-in',
@@ -264,18 +198,9 @@ export default function VehicleDetail() {
       inspector: newInsForm.inspector.trim() || 'Test Admin (Web)',
       odometer: newInsForm.odometer.trim() || '—',
       photos: SIDES.map((s) => ({ ...s })),
-      comments: newInsForm.comment.trim()
-        ? [
-            {
-              id: `c-${Date.now()}`,
-              angle: newInsForm.angle,
-              isDamage: newInsForm.isDamage,
-              text: newInsForm.comment.trim(),
-              author: newInsForm.inspector.trim() || 'Test Admin (Web)',
-              time: timeStr,
-            },
-          ]
-        : [],
+      hasDamage,
+      damageAngle: hasDamage ? newInsForm.damageAngle : null,
+      damageComment: hasDamage ? newInsForm.damageComment.trim() : '',
     };
 
     setInspections((prev) => [
@@ -283,7 +208,12 @@ export default function VehicleDetail() {
       ...prev.map((ins) => ({ ...ins, isLatest: false })),
     ]);
     setModalMode(null);
-    setNewInsForm((f) => ({ ...f, comment: '', isDamage: false, angle: 'General' }));
+    setNewInsForm((f) => ({
+      ...f,
+      hasDamage: false,
+      damageAngle: 'Front',
+      damageComment: '',
+    }));
     setActiveTab('inspection');
     showToast(`Check-in inspection logged at ${newEntry.yard}`);
   };
@@ -518,16 +448,12 @@ export default function VehicleDetail() {
                       </button>
                     </div>
 
-                    {/* 3-Card Horizontal History List: Check-in | Images | Comments */}
+                    {/* 3-Card Horizontal History List: Check-in | Images | Damage Comment */}
                     <div className="pi-history-list">
                       {inspections.map((ins) => {
-                        const dmgCount = ins.comments.filter((c) => c.isDamage).length;
-                        const dmgAngles = new Set(
-                          ins.comments
-                            .filter((c) => c.isDamage)
-                            .map((c) => c.angle.toLowerCase())
-                        );
-                        const draft = getDraft(ins.id);
+                        const dmgAngleLower = ins.hasDamage && ins.damageAngle
+                          ? ins.damageAngle.toLowerCase()
+                          : null;
 
                         return (
                           <div
@@ -573,10 +499,10 @@ export default function VehicleDetail() {
                               </div>
 
                               <div className="pi-card-status-foot">
-                                {dmgCount > 0 ? (
+                                {ins.hasDamage ? (
                                   <span className="pi-dmg-status-pill warn">
                                     <AlertTriangle size={11.5} />
-                                    {dmgCount} damage {dmgCount === 1 ? 'note' : 'notes'}
+                                    Damage noted
                                   </span>
                                 ) : (
                                   <span className="pi-dmg-status-pill ok">
@@ -598,7 +524,7 @@ export default function VehicleDetail() {
 
                               <div className="pi-img-grid-2x2">
                                 {ins.photos.map((p, idx) => {
-                                  const hasDmg = dmgAngles.has(p.side);
+                                  const hasDmg = dmgAngleLower === p.side;
                                   return (
                                     <div
                                       key={p.side}
@@ -613,7 +539,12 @@ export default function VehicleDetail() {
                                       />
                                       <span className="pi-img-angle">
                                         {p.label}
-                                        {hasDmg && <span className="pi-img-dmg-dot" title="Damage noted on this side" />}
+                                        {hasDmg && (
+                                          <span
+                                            className="pi-img-dmg-dot"
+                                            title="Damage noted on this side"
+                                          />
+                                        )}
                                       </span>
                                       <button
                                         type="button"
@@ -632,97 +563,27 @@ export default function VehicleDetail() {
                               </div>
                             </div>
 
-                            {/* CARD 3: COMMENTS */}
+                            {/* CARD 3: DAMAGE COMMENT (Single note or N/A) */}
                             <div className="pi-card pi-comments-card">
                               <div className="pi-card-eyebrow">
                                 <MessageSquarePlus size={12.5} />
-                                <span>COMMENTS</span>
-                                <span className="pi-count-pill">{ins.comments.length}</span>
+                                <span>COMMENT</span>
                               </div>
 
-                              <div className="pi-comments-list">
-                                {ins.comments.map((c) => (
-                                  <div
-                                    key={c.id}
-                                    className={`pi-comment-item ${c.isDamage ? 'damage' : ''}`}
-                                  >
-                                    <div className="pi-comment-top">
-                                      <span
-                                        className={`pi-angle-chip ${c.isDamage ? 'damage' : ''}`}
-                                      >
-                                        {c.isDamage && <AlertTriangle size={10} />}
-                                        {c.angle}
-                                      </span>
-                                      <span className="pi-comment-time">{c.time}</span>
-                                    </div>
-                                    <div className="pi-comment-text">{c.text}</div>
-                                    <div className="pi-comment-author">— {c.author}</div>
+                              {ins.hasDamage && ins.damageComment ? (
+                                <div className="pi-comment-item damage">
+                                  <div className="pi-comment-top">
+                                    <span className="pi-angle-chip damage">
+                                      <AlertTriangle size={10} />
+                                      {ins.damageAngle || 'Damage'}
+                                    </span>
+                                    <span className="pi-comment-time">{ins.timestamp}</span>
                                   </div>
-                                ))}
-                                {ins.comments.length === 0 && (
-                                  <div className="pi-comments-empty">
-                                    No comments recorded for this check-in.
-                                  </div>
-                                )}
-                              </div>
-
-                              {!draft.open ? (
-                                <button
-                                  type="button"
-                                  className="pi-add-comment-trigger"
-                                  onClick={() => updateDraft(ins.id, { open: true })}
-                                >
-                                  <Plus size={12.5} /> Add comment / damage note
-                                </button>
-                              ) : (
-                                <div className="pi-comment-composer">
-                                  <div className="pi-composer-controls">
-                                    <select
-                                      value={draft.angle}
-                                      onChange={(e) =>
-                                        updateDraft(ins.id, { angle: e.target.value })
-                                      }
-                                      aria-label="Photo angle"
-                                    >
-                                      {ANGLE_OPTIONS.map((a) => (
-                                        <option key={a} value={a}>
-                                          {a}
-                                        </option>
-                                      ))}
-                                    </select>
-                                    <label className="pi-dmg-checkbox">
-                                      <input
-                                        type="checkbox"
-                                        checked={draft.isDamage}
-                                        onChange={(e) =>
-                                          updateDraft(ins.id, { isDamage: e.target.checked })
-                                        }
-                                      />
-                                      Damage
-                                    </label>
-                                  </div>
-                                  <div className="pi-composer-input-row">
-                                    <input
-                                      type="text"
-                                      placeholder="Describe condition or damage..."
-                                      value={draft.text}
-                                      onChange={(e) =>
-                                        updateDraft(ins.id, { text: e.target.value })
-                                      }
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') submitComment(ins.id);
-                                      }}
-                                    />
-                                    <button
-                                      type="button"
-                                      className="pi-send-btn"
-                                      onClick={() => submitComment(ins.id)}
-                                      title="Post comment"
-                                    >
-                                      <Send size={13} />
-                                    </button>
-                                  </div>
+                                  <div className="pi-comment-text">{ins.damageComment}</div>
+                                  <div className="pi-comment-author">— {ins.inspector}</div>
                                 </div>
+                              ) : (
+                                <div className="pi-na-state">N/A</div>
                               )}
                             </div>
                           </div>
@@ -962,39 +823,58 @@ export default function VehicleDetail() {
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, alignItems: 'end' }}>
-          <div className="form-field">
-            <label>Comment Angle</label>
-            <select
-              value={newInsForm.angle}
-              onChange={(e) => setNewInsForm({ ...newInsForm, angle: e.target.value })}
-            >
-              {ANGLE_OPTIONS.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
-          </div>
-          <label className="pi-dmg-checkbox" style={{ height: 38 }}>
-            <input
-              type="checkbox"
-              checked={newInsForm.isDamage}
-              onChange={(e) => setNewInsForm({ ...newInsForm, isDamage: e.target.checked })}
-            />
-            Flag as Damage
-          </label>
-        </div>
-
-        <div className="form-field">
-          <label>Check-in Comment / Damage Observation</label>
+        <label className="pi-dmg-toggle-box">
           <input
-            type="text"
-            placeholder="e.g. No new dents observed on arrival / Scuff mark on left fender"
-            value={newInsForm.comment}
-            onChange={(e) => setNewInsForm({ ...newInsForm, comment: e.target.value })}
+            type="checkbox"
+            checked={newInsForm.hasDamage}
+            onChange={(e) =>
+              setNewInsForm({
+                ...newInsForm,
+                hasDamage: e.target.checked,
+                damageComment: e.target.checked ? newInsForm.damageComment : '',
+              })
+            }
           />
-        </div>
+          <div>
+            <div className="pi-dmg-toggle-title">Damage found during check-in?</div>
+            <div className="pi-dmg-toggle-sub">
+              Leave unchecked to record as no damage (shows N/A)
+            </div>
+          </div>
+        </label>
+
+        {newInsForm.hasDamage && (
+          <>
+            <div className="form-field">
+              <label>Damaged Side</label>
+              <select
+                value={newInsForm.damageAngle}
+                onChange={(e) =>
+                  setNewInsForm({ ...newInsForm, damageAngle: e.target.value })
+                }
+              >
+                {ANGLE_OPTIONS.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-field">
+              <label>Damage Comment</label>
+              <input
+                type="text"
+                placeholder="e.g. Hairline scratch on rear bumper left corner"
+                value={newInsForm.damageComment}
+                onChange={(e) =>
+                  setNewInsForm({ ...newInsForm, damageComment: e.target.value })
+                }
+              />
+            </div>
+          </>
+        )}
+
         <div style={{ fontSize: 11.5, color: '#64748b' }}>
           All 4 side angles (Front, Rear, Left, Right) will be attached automatically and can be replaced directly from the Images card.
         </div>

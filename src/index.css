@@ -4372,3 +4372,49 @@ button.vd-damage-banner {
     grid-template-columns: 1fr;
   }
 }
+
+.pi-na-state {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #94a3b8;
+  letter-spacing: 0.04em;
+  background: #f8fafc;
+  border: 1px dashed #e2e8f0;
+  border-radius: 8px;
+  min-height: 76px;
+}
+
+.pi-dmg-toggle-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  cursor: pointer;
+}
+
+.pi-dmg-toggle-box input[type='checkbox'] {
+  margin-top: 2px;
+  accent-color: #dc2626;
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+.pi-dmg-toggle-title {
+  font-size: 12.6px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.pi-dmg-toggle-sub {
+  font-size: 11.2px;
+  color: #64748b;
+  margin-top: 1px;
+}
