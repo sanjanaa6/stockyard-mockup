@@ -1,18 +1,24 @@
 import React, { useState, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Pencil,
   ArrowLeftRight,
   Check,
-  CheckCircle2,
   Camera,
-  ChevronLeft,
-  ChevronRight,
   MapPin,
-  Maximize2,
   Upload,
   X,
+  AlertTriangle,
+  MessageSquarePlus,
+  Send,
+  Building2,
+  Clock,
+  User,
+  Gauge,
+  Plus,
+  Image as ImageIcon,
+  ClipboardCheck,
 } from 'lucide-react';
 import Modal from '../components/Modal.jsx';
 import LogMovementModal from '../components/LogMovementModal.jsx';
@@ -45,44 +51,74 @@ const DEFAULT_MOVEMENTS = [
   },
 ];
 
-const DEFAULT_INSPECTION_PHOTOS = [
+const SIDES = [
+  { side: 'front', label: 'Front', src: '/inspection/innova-front.jpg' },
+  { side: 'rear', label: 'Rear', src: '/inspection/innova-rear.jpg' },
+  { side: 'left', label: 'Left', src: '/inspection/innova-left.jpg' },
+  { side: 'right', label: 'Right', src: '/inspection/innova-right.jpg' },
+];
+
+const INITIAL_INSPECTIONS = [
   {
-    side: 'front',
-    label: 'Front',
-    guide: 'Full front bumper, grille, windshield & mirrors',
-    src: '/inspection/innova-front.jpg',
-    capturedAt: 'Dec 24, 03:52 PM',
+    id: 'INS-204',
+    eventLabel: 'Branch Transfer Check-in',
+    isLatest: true,
+    branch: 'Hosur Road Stock Yard',
+    yard: 'Yard 1',
+    lane: 'A',
+    timestamp: 'Dec 24, 03:54 PM',
     inspector: 'Pradeep',
+    odometer: '28 km',
+    photos: SIDES.map((s) => ({ ...s })),
+    comments: [
+      {
+        id: 'c-204-1',
+        angle: 'Rear',
+        isDamage: true,
+        text: 'Minor hairline scratch noticed on rear bumper left corner after transit from KP ROAD.',
+        author: 'Pradeep',
+        time: 'Dec 24, 03:55 PM',
+      },
+      {
+        id: 'c-204-2',
+        angle: 'General',
+        isDamage: false,
+        text: 'All 4 sides captured cleanly. Windshield and interiors OK.',
+        author: 'Pradeep',
+        time: 'Dec 24, 03:56 PM',
+      },
+    ],
   },
   {
-    side: 'rear',
-    label: 'Rear',
-    guide: 'Full rear bumper, taillights & tailgate',
-    src: '/inspection/innova-rear.jpg',
-    capturedAt: 'Dec 24, 03:52 PM',
-    inspector: 'Pradeep',
-  },
-  {
-    side: 'left',
-    label: 'Left',
-    guide: 'Driver side profile, doors, fenders & wheels',
-    src: '/inspection/innova-left.jpg',
-    capturedAt: 'Dec 24, 03:53 PM',
-    inspector: 'Pradeep',
-  },
-  {
-    side: 'right',
-    label: 'Right',
-    guide: 'Passenger side profile, doors, fenders & wheels',
-    src: '/inspection/innova-right.jpg',
-    capturedAt: 'Dec 24, 03:53 PM',
-    inspector: 'Pradeep',
+    id: 'INS-198',
+    eventLabel: 'Initial OEM Check-in',
+    isLatest: false,
+    branch: 'KP ROAD',
+    yard: 'Kp road show room',
+    lane: 'Show room front',
+    timestamp: 'Dec 24, 06:12 AM',
+    inspector: 'Pramod s',
+    odometer: '12 km',
+    photos: SIDES.map((s) => ({ ...s })),
+    comments: [
+      {
+        id: 'c-198-1',
+        angle: 'General',
+        isDamage: false,
+        text: 'Received fresh from OEM carrier. No dents, scratches, or paint issues observed.',
+        author: 'Pramod s',
+        time: 'Dec 24, 06:15 AM',
+      },
+    ],
   },
 ];
+
+const ANGLE_OPTIONS = ['General', 'Front', 'Rear', 'Left', 'Right'];
 
 export default function VehicleDetail() {
   const navigate = useNavigate();
   const { chassis } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { vehicles, yards, movements, showToast } = useAppState();
   const fileInputRef = useRef(null);
 
@@ -111,20 +147,43 @@ export default function VehicleDetail() {
       ? 'status-ordered'
       : 'status-in-transit';
 
-  const [activeTab, setActiveTab] = useState('overview');
-  const [photos, setPhotos] = useState(DEFAULT_INSPECTION_PHOTOS);
-  const [activePhotoIdx, setActivePhotoIdx] = useState(0);
-  const [uploadTargetSide, setUploadTargetSide] = useState(null);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
-  const [modalMode, setModalMode] = useState(null);
+  const VALID_TABS = ['overview', 'movement', 'logistics', 'inspection'];
+  const urlTab = searchParams.get('tab');
+  const activeTab = VALID_TABS.includes(urlTab) ? urlTab : 'overview';
+
+  const setActiveTab = (nextTab) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextTab === 'overview') next.delete('tab');
+    else next.set('tab', nextTab);
+    setSearchParams(next, { replace: true });
+  };
+
+  const [inspections, setInspections] = useState(INITIAL_INSPECTIONS);
+  const [uploadTarget, setUploadTarget] = useState(null); // { insId, side }
+  const [lightboxState, setLightboxState] = useState(null); // { insId, photoIdx }
+  const [modalMode, setModalMode] = useState(null); // 'edit' | 'transfer' | 'move' | 'new-inspection'
   const [targetYard, setTargetYard] = useState(vehicle.yard);
   const [targetLane, setTargetLane] = useState(vehicle.lane);
 
-  const activePhoto = photos[activePhotoIdx];
-  const capturedCount = photos.filter((p) => Boolean(p.src)).length;
+  // Per-inspection comment composer state
+  const [commentDrafts, setCommentDrafts] = useState({});
+  const [newInsForm, setNewInsForm] = useState({
+    yard: vehicle.yard !== '—' ? vehicle.yard : yards[0]?.name || 'Yard 1',
+    lane: vehicle.lane !== '—' ? vehicle.lane : 'A',
+    inspector: 'Test Admin (Web)',
+    odometer: '42 km',
+    angle: 'General',
+    isDamage: false,
+    comment: '',
+  });
 
-  const triggerUpload = (side) => {
-    setUploadTargetSide(side);
+  const totalDamageCount = inspections.reduce(
+    (sum, ins) => sum + ins.comments.filter((c) => c.isDamage).length,
+    0
+  );
+
+  const triggerUpload = (insId, side) => {
+    setUploadTarget({ insId, side });
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
       fileInputRef.current.click();
@@ -133,23 +192,108 @@ export default function VehicleDetail() {
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
-    if (!file || !uploadTargetSide) return;
+    if (!file || !uploadTarget) return;
     const objectUrl = URL.createObjectURL(file);
-    const nowLabel = 'Dec 24, Just now';
-    setPhotos((prev) =>
-      prev.map((p) =>
-        p.side === uploadTargetSide
-          ? { ...p, src: objectUrl, capturedAt: nowLabel, inspector: 'Test Admin (Web)' }
-          : p
+    setInspections((prev) =>
+      prev.map((ins) =>
+        ins.id === uploadTarget.insId
+          ? {
+              ...ins,
+              photos: ins.photos.map((p) =>
+                p.side === uploadTarget.side ? { ...p, src: objectUrl } : p
+              ),
+            }
+          : ins
       )
     );
-    showToast(`Updated ${uploadTargetSide.toUpperCase()} inspection photo`);
+    showToast(`Updated ${uploadTarget.side.toUpperCase()} photo`);
   };
 
-  const prevPhoto = () =>
-    setActivePhotoIdx((i) => (i - 1 + photos.length) % photos.length);
-  const nextPhoto = () =>
-    setActivePhotoIdx((i) => (i + 1) % photos.length);
+  const getDraft = (insId) =>
+    commentDrafts[insId] || { open: false, text: '', angle: 'General', isDamage: false };
+
+  const updateDraft = (insId, patch) => {
+    setCommentDrafts((prev) => ({
+      ...prev,
+      [insId]: { ...getDraft(insId), ...patch },
+    }));
+  };
+
+  const submitComment = (insId) => {
+    const draft = getDraft(insId);
+    const text = draft.text.trim();
+    if (!text) return;
+    const now = new Date();
+    const timeStr = `${now.toLocaleString('en-US', { month: 'short' })} ${now.getDate()}, ${now.toLocaleString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`;
+    setInspections((prev) =>
+      prev.map((ins) =>
+        ins.id === insId
+          ? {
+              ...ins,
+              comments: [
+                ...ins.comments,
+                {
+                  id: `c-${Date.now()}`,
+                  angle: draft.angle,
+                  isDamage: draft.isDamage,
+                  text,
+                  author: 'Test Admin (Web)',
+                  time: timeStr,
+                },
+              ],
+            }
+          : ins
+      )
+    );
+    updateDraft(insId, { text: '', angle: 'General', isDamage: false, open: false });
+    showToast(draft.isDamage ? 'Damage comment recorded' : 'Inspection comment added');
+  };
+
+  const handleCreateInspection = () => {
+    const yardObj = yards.find((y) => y.name === newInsForm.yard);
+    const now = new Date();
+    const timeStr = `${now.toLocaleString('en-US', { month: 'short' })} ${now.getDate()}, ${now.toLocaleString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`;
+    const newEntry = {
+      id: `INS-${Math.floor(210 + Math.random() * 700)}`,
+      eventLabel: 'Branch Transfer Check-in',
+      isLatest: true,
+      branch: yardObj?.branch || vehicle.branch,
+      yard: newInsForm.yard,
+      lane: newInsForm.lane.trim() || 'A',
+      timestamp: timeStr,
+      inspector: newInsForm.inspector.trim() || 'Test Admin (Web)',
+      odometer: newInsForm.odometer.trim() || '—',
+      photos: SIDES.map((s) => ({ ...s })),
+      comments: newInsForm.comment.trim()
+        ? [
+            {
+              id: `c-${Date.now()}`,
+              angle: newInsForm.angle,
+              isDamage: newInsForm.isDamage,
+              text: newInsForm.comment.trim(),
+              author: newInsForm.inspector.trim() || 'Test Admin (Web)',
+              time: timeStr,
+            },
+          ]
+        : [],
+    };
+
+    setInspections((prev) => [
+      newEntry,
+      ...prev.map((ins) => ({ ...ins, isLatest: false })),
+    ]);
+    setModalMode(null);
+    setNewInsForm((f) => ({ ...f, comment: '', isDamage: false, angle: 'General' }));
+    setActiveTab('inspection');
+    showToast(`Check-in inspection logged at ${newEntry.yard}`);
+  };
+
+  const activeLightboxIns = lightboxState
+    ? inspections.find((ins) => ins.id === lightboxState.insId)
+    : null;
+  const activeLightboxPhoto = activeLightboxIns
+    ? activeLightboxIns.photos[lightboxState.photoIdx]
+    : null;
 
   return (
     <>
@@ -206,92 +350,46 @@ export default function VehicleDetail() {
         <div className="vd-grid">
           {/* LEFT COLUMN */}
           <div className="vd-main-col">
-            {/* Guided 4-Side Photo Showcase */}
-            <div className="vd-photo-card">
-              <div className="vd-photo-stage">
-                <img
-                  src={activePhoto.src}
-                  alt={`${vehicle.model} ${activePhoto.label} view`}
-                  className="vd-photo-main-img"
-                  onClick={() => setLightboxOpen(true)}
-                />
-
-                {/* Top-left Status Pills matching screenshot */}
-                <div className="vd-photo-badges-tl">
-                  <span className={`status-pill ${statusPillCls}`}>{vehicle.status}</span>
-                  <span className="status-pill vd-aging-pill">
-                    {vehicle.agingDays} days aging
-                  </span>
-                  <VehicleTypeBadge type={vehicle.type || 'New'} />
-                </div>
-
-                {/* Top-right Check-in Photo Counter */}
-                <div className="vd-photo-badges-tr">
-                  <span className="vd-inspection-chip">
-                    <Camera size={12} /> {capturedCount}/4 Check-in Photos
-                  </span>
-                  <button
-                    className="vd-zoom-btn"
-                    onClick={() => setLightboxOpen(true)}
-                    title="Expand photo"
-                    aria-label="Expand photo"
-                  >
-                    <Maximize2 size={13} />
-                  </button>
-                </div>
-
-                {/* Prev / Next arrows */}
-                <button
-                  className="vd-carousel-btn left"
-                  onClick={prevPhoto}
-                  aria-label="Previous angle"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-                <button
-                  className="vd-carousel-btn right"
-                  onClick={nextPhoto}
-                  aria-label="Next angle"
-                >
-                  <ChevronRight size={16} />
-                </button>
-
-                {/* Bottom-left current angle pill */}
-                <div className="vd-angle-pill">
-                  <strong>{activePhoto.label}</strong>
-                  <span>· {activePhoto.capturedAt} · {activePhoto.inspector}</span>
-                </div>
-
-                {/* Bottom-right Location Pin Pill matching screenshot */}
-                <div className="vd-location-pill">
-                  <MapPin size={12} color="#f43f5e" />
-                  <span>
-                    {vehicle.yard}, {vehicle.lane}
-                  </span>
-                </div>
+            {/* Clean Minimal Vehicle Hero Placeholder (No inline photos) */}
+            <div className="vd-hero-placeholder">
+              <div className="vd-photo-badges-tl">
+                <span className={`status-pill ${statusPillCls}`}>{vehicle.status}</span>
+                <span className="status-pill vd-aging-pill">
+                  {vehicle.agingDays} days aging
+                </span>
+                <VehicleTypeBadge type={vehicle.type || 'New'} />
               </div>
 
-              {/* Guided 4-Side Thumbnail Strip */}
-              <div className="vd-thumb-strip">
-                {photos.map((p, idx) => (
-                  <button
-                    key={p.side}
-                    type="button"
-                    className={`vd-thumb-item ${idx === activePhotoIdx ? 'active' : ''}`}
-                    onClick={() => setActivePhotoIdx(idx)}
-                  >
-                    <div className="vd-thumb-img-wrap">
-                      <img src={p.src} alt={`${p.label} inspection thumbnail`} />
-                      <span className="vd-thumb-check" title="Captured at check-in">
-                        <Check size={10} strokeWidth={3} />
-                      </span>
-                    </div>
-                    <div className="vd-thumb-meta">
-                      <span className="vd-thumb-label">{p.label}</span>
-                      <span className="vd-thumb-status">Captured</span>
-                    </div>
-                  </button>
-                ))}
+              <button
+                type="button"
+                className="vd-hero-inspect-link"
+                onClick={() => setActiveTab('inspection')}
+              >
+                <Camera size={12.5} />
+                <span>{inspections.length} Check-in Inspections</span>
+                {totalDamageCount > 0 && (
+                  <span className="vd-hero-dmg-dot">
+                    {totalDamageCount} damage
+                  </span>
+                )}
+              </button>
+
+              <div className="vd-hero-center-label">
+                <span>Vehicle photo</span>
+                <button
+                  type="button"
+                  className="vd-hero-view-link"
+                  onClick={() => setActiveTab('inspection')}
+                >
+                  View check-in photos &amp; comments →
+                </button>
+              </div>
+
+              <div className="vd-location-pill">
+                <MapPin size={12} color="#f43f5e" />
+                <span>
+                  {vehicle.yard}, {vehicle.lane}
+                </span>
               </div>
             </div>
 
@@ -302,7 +400,10 @@ export default function VehicleDetail() {
                   { id: 'overview', label: 'Overview' },
                   { id: 'movement', label: 'Movement History' },
                   { id: 'logistics', label: 'Logistics' },
-                  { id: 'inspection', label: 'Photo Inspection (4/4)' },
+                  {
+                    id: 'inspection',
+                    label: `Photo Inspection (${inspections.length})`,
+                  },
                 ].map((t) => (
                   <button
                     key={t.id}
@@ -397,53 +498,236 @@ export default function VehicleDetail() {
                 )}
 
                 {activeTab === 'inspection' && (
-                  <div>
-                    <div className="vd-inspection-header">
+                  <div className="pi-wrap">
+                    <div className="pi-header">
                       <div>
                         <h3 className="vd-panel-title" style={{ marginBottom: 2 }}>
-                          Guided 4-Side Check-in Photo Inspection
+                          Check-in Photo Inspection History
                         </h3>
-                        <p style={{ margin: 0, fontSize: 12.2, color: '#64748b' }}>
-                          Front, Rear, Left, and Right photos captured during vehicle check-in.
+                        <p className="pi-sub">
+                          Complete trail across branches — each check-in stores its details, 4-side photos, and damage comments.
                         </p>
                       </div>
-                      <span className="status-pill status-in-yard">
-                        <CheckCircle2 size={12} style={{ marginRight: 4 }} />
-                        4 / 4 Verified
-                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-danger"
+                        style={{ height: 34, padding: '0 13px', fontSize: 12.2 }}
+                        onClick={() => setModalMode('new-inspection')}
+                      >
+                        <Plus size={14} /> New Check-in Inspection
+                      </button>
                     </div>
 
-                    <div className="vd-inspection-grid">
-                      {photos.map((p, idx) => (
-                        <div key={p.side} className="vd-inspection-card">
-                          <div className="vd-inspection-img-box">
-                            <img
-                              src={p.src}
-                              alt={`${vehicle.model} ${p.label} check-in`}
-                              onClick={() => {
-                                setActivePhotoIdx(idx);
-                                setLightboxOpen(true);
-                              }}
-                            />
-                            <span className="vd-side-tag">{p.label}</span>
-                          </div>
-                          <div className="vd-inspection-card-foot">
-                            <div>
-                              <div className="vd-inspection-guide">{p.guide}</div>
-                              <div className="vd-inspection-meta">
-                                {p.capturedAt} · by {p.inspector}
+                    {/* 3-Card Horizontal History List: Check-in | Images | Comments */}
+                    <div className="pi-history-list">
+                      {inspections.map((ins) => {
+                        const dmgCount = ins.comments.filter((c) => c.isDamage).length;
+                        const dmgAngles = new Set(
+                          ins.comments
+                            .filter((c) => c.isDamage)
+                            .map((c) => c.angle.toLowerCase())
+                        );
+                        const draft = getDraft(ins.id);
+
+                        return (
+                          <div
+                            key={ins.id}
+                            className={`pi-entry-grid ${ins.isLatest ? 'latest' : ''}`}
+                          >
+                            {/* CARD 1: CHECK-IN */}
+                            <div className="pi-card pi-checkin-card">
+                              <div className="pi-card-eyebrow">
+                                <ClipboardCheck size={12.5} />
+                                <span>CHECK-IN</span>
+                                {ins.isLatest && <span className="pi-latest-tag">Latest</span>}
+                              </div>
+
+                              <div className="pi-event-name">{ins.eventLabel}</div>
+
+                              <div className="pi-meta-list">
+                                <div className="pi-meta-row">
+                                  <Building2 size={12.5} color="#64748b" />
+                                  <div>
+                                    <div className="pi-meta-primary">{ins.branch}</div>
+                                    <div className="pi-meta-secondary">
+                                      {ins.yard} · Lane {ins.lane}
+                                    </div>
+                                  </div>
+                                </div>
+                                <div className="pi-meta-row">
+                                  <Clock size={12.5} color="#64748b" />
+                                  <span className="pi-meta-primary tabular-nums">
+                                    {ins.timestamp}
+                                  </span>
+                                </div>
+                                <div className="pi-meta-row">
+                                  <User size={12.5} color="#64748b" />
+                                  <span className="pi-meta-primary">{ins.inspector}</span>
+                                </div>
+                                <div className="pi-meta-row">
+                                  <Gauge size={12.5} color="#64748b" />
+                                  <span className="pi-meta-primary tabular-nums">
+                                    {ins.odometer}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="pi-card-status-foot">
+                                {dmgCount > 0 ? (
+                                  <span className="pi-dmg-status-pill warn">
+                                    <AlertTriangle size={11.5} />
+                                    {dmgCount} damage {dmgCount === 1 ? 'note' : 'notes'}
+                                  </span>
+                                ) : (
+                                  <span className="pi-dmg-status-pill ok">
+                                    <Check size={11.5} strokeWidth={2.5} />
+                                    No damage
+                                  </span>
+                                )}
+                                <span className="pi-id-tag tabular-nums">{ins.id}</span>
                               </div>
                             </div>
-                            <button
-                              className="btn-edit-sm"
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                              onClick={() => triggerUpload(p.side)}
-                            >
-                              <Upload size={11.5} /> Replace
-                            </button>
+
+                            {/* CARD 2: IMAGES (4 Sides) */}
+                            <div className="pi-card pi-images-card">
+                              <div className="pi-card-eyebrow">
+                                <ImageIcon size={12.5} />
+                                <span>IMAGES</span>
+                                <span className="pi-count-pill">4/4</span>
+                              </div>
+
+                              <div className="pi-img-grid-2x2">
+                                {ins.photos.map((p, idx) => {
+                                  const hasDmg = dmgAngles.has(p.side);
+                                  return (
+                                    <div
+                                      key={p.side}
+                                      className={`pi-img-tile ${hasDmg ? 'has-damage' : ''}`}
+                                    >
+                                      <img
+                                        src={p.src}
+                                        alt={`${ins.branch} ${p.label}`}
+                                        onClick={() =>
+                                          setLightboxState({ insId: ins.id, photoIdx: idx })
+                                        }
+                                      />
+                                      <span className="pi-img-angle">
+                                        {p.label}
+                                        {hasDmg && <span className="pi-img-dmg-dot" title="Damage noted on this side" />}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        className="pi-img-replace-btn"
+                                        title={`Replace ${p.label} photo`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          triggerUpload(ins.id, p.side);
+                                        }}
+                                      >
+                                        <Upload size={11} />
+                                      </button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            {/* CARD 3: COMMENTS */}
+                            <div className="pi-card pi-comments-card">
+                              <div className="pi-card-eyebrow">
+                                <MessageSquarePlus size={12.5} />
+                                <span>COMMENTS</span>
+                                <span className="pi-count-pill">{ins.comments.length}</span>
+                              </div>
+
+                              <div className="pi-comments-list">
+                                {ins.comments.map((c) => (
+                                  <div
+                                    key={c.id}
+                                    className={`pi-comment-item ${c.isDamage ? 'damage' : ''}`}
+                                  >
+                                    <div className="pi-comment-top">
+                                      <span
+                                        className={`pi-angle-chip ${c.isDamage ? 'damage' : ''}`}
+                                      >
+                                        {c.isDamage && <AlertTriangle size={10} />}
+                                        {c.angle}
+                                      </span>
+                                      <span className="pi-comment-time">{c.time}</span>
+                                    </div>
+                                    <div className="pi-comment-text">{c.text}</div>
+                                    <div className="pi-comment-author">— {c.author}</div>
+                                  </div>
+                                ))}
+                                {ins.comments.length === 0 && (
+                                  <div className="pi-comments-empty">
+                                    No comments recorded for this check-in.
+                                  </div>
+                                )}
+                              </div>
+
+                              {!draft.open ? (
+                                <button
+                                  type="button"
+                                  className="pi-add-comment-trigger"
+                                  onClick={() => updateDraft(ins.id, { open: true })}
+                                >
+                                  <Plus size={12.5} /> Add comment / damage note
+                                </button>
+                              ) : (
+                                <div className="pi-comment-composer">
+                                  <div className="pi-composer-controls">
+                                    <select
+                                      value={draft.angle}
+                                      onChange={(e) =>
+                                        updateDraft(ins.id, { angle: e.target.value })
+                                      }
+                                      aria-label="Photo angle"
+                                    >
+                                      {ANGLE_OPTIONS.map((a) => (
+                                        <option key={a} value={a}>
+                                          {a}
+                                        </option>
+                                      ))}
+                                    </select>
+                                    <label className="pi-dmg-checkbox">
+                                      <input
+                                        type="checkbox"
+                                        checked={draft.isDamage}
+                                        onChange={(e) =>
+                                          updateDraft(ins.id, { isDamage: e.target.checked })
+                                        }
+                                      />
+                                      Damage
+                                    </label>
+                                  </div>
+                                  <div className="pi-composer-input-row">
+                                    <input
+                                      type="text"
+                                      placeholder="Describe condition or damage..."
+                                      value={draft.text}
+                                      onChange={(e) =>
+                                        updateDraft(ins.id, { text: e.target.value })
+                                      }
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') submitComment(ins.id);
+                                      }}
+                                    />
+                                    <button
+                                      type="button"
+                                      className="pi-send-btn"
+                                      onClick={() => submitComment(ins.id)}
+                                      title="Post comment"
+                                    >
+                                      <Send size={13} />
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -492,11 +776,27 @@ export default function VehicleDetail() {
               </div>
             </div>
 
-            {/* Damage Status Banner */}
-            <div className="vd-damage-banner">
-              <Check size={14} strokeWidth={2.5} />
-              <span>No damage</span>
-            </div>
+            {/* Dynamic Damage Status Banner */}
+            <button
+              type="button"
+              className={`vd-damage-banner ${totalDamageCount > 0 ? 'has-damage' : ''}`}
+              onClick={() => setActiveTab('inspection')}
+              title="Open Photo Inspection history"
+            >
+              {totalDamageCount > 0 ? (
+                <>
+                  <AlertTriangle size={14.5} strokeWidth={2.3} />
+                  <span>
+                    {totalDamageCount} damage {totalDamageCount === 1 ? 'note' : 'notes'} recorded
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Check size={14} strokeWidth={2.5} />
+                  <span>No damage</span>
+                </>
+              )}
+            </button>
 
             {/* Key Management Card */}
             <div className="card vd-side-card">
@@ -546,9 +846,9 @@ export default function VehicleDetail() {
         </div>
       </div>
 
-      {/* Lightbox Modal for full-size photo inspection */}
-      {lightboxOpen && (
-        <div className="modal-backdrop" onMouseDown={() => setLightboxOpen(false)}>
+      {/* Lightbox Modal */}
+      {activeLightboxIns && activeLightboxPhoto && (
+        <div className="modal-backdrop" onMouseDown={() => setLightboxState(null)}>
           <div
             className="vd-lightbox"
             onMouseDown={(e) => e.stopPropagation()}
@@ -558,31 +858,33 @@ export default function VehicleDetail() {
             <div className="vd-lightbox-head">
               <div>
                 <strong>
-                  {vehicle.model} — {activePhoto.label} View
+                  {activeLightboxIns.branch} — {activeLightboxPhoto.label} View
                 </strong>
                 <span style={{ color: '#94a3b8', fontSize: 12, marginLeft: 10 }}>
-                  {activePhoto.capturedAt} · Inspector: {activePhoto.inspector}
+                  {activeLightboxIns.timestamp} · {activeLightboxIns.inspector}
                 </span>
               </div>
               <button
                 className="modal-close"
                 style={{ color: '#fff' }}
-                onClick={() => setLightboxOpen(false)}
+                onClick={() => setLightboxState(null)}
               >
                 <X size={20} />
               </button>
             </div>
             <img
-              src={activePhoto.src}
-              alt={`${vehicle.model} ${activePhoto.label} large`}
+              src={activeLightboxPhoto.src}
+              alt={`${vehicle.model} ${activeLightboxPhoto.label}`}
               className="vd-lightbox-img"
             />
             <div className="vd-lightbox-foot">
-              {photos.map((p, idx) => (
+              {activeLightboxIns.photos.map((p, idx) => (
                 <button
                   key={p.side}
-                  className={`vd-lightbox-tab ${idx === activePhotoIdx ? 'active' : ''}`}
-                  onClick={() => setActivePhotoIdx(idx)}
+                  className={`vd-lightbox-tab ${idx === lightboxState.photoIdx ? 'active' : ''}`}
+                  onClick={() =>
+                    setLightboxState({ insId: activeLightboxIns.id, photoIdx: idx })
+                  }
                 >
                   {p.label}
                 </button>
@@ -599,6 +901,104 @@ export default function VehicleDetail() {
         initialVehicle={vehicle}
         defaultMoveType={modalMode === 'transfer' ? 'Branch Transfer' : 'Bay Move'}
       />
+
+      {/* New Check-in Inspection Modal */}
+      <Modal
+        open={modalMode === 'new-inspection'}
+        title="Record New Check-in Inspection"
+        onClose={() => setModalMode(null)}
+        footer={
+          <>
+            <button className="btn btn-outline" onClick={() => setModalMode(null)}>
+              Cancel
+            </button>
+            <button className="btn btn-danger" onClick={handleCreateInspection}>
+              Save Check-in Inspection
+            </button>
+          </>
+        }
+      >
+        <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 0.7fr', gap: 12 }}>
+          <div className="form-field">
+            <label>Check-in Yard</label>
+            <select
+              value={newInsForm.yard}
+              onChange={(e) => setNewInsForm({ ...newInsForm, yard: e.target.value })}
+            >
+              {yards.map((y) => (
+                <option key={y.id} value={y.name}>
+                  {y.name} ({y.branch})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-field">
+            <label>Lane</label>
+            <input
+              type="text"
+              value={newInsForm.lane}
+              onChange={(e) => setNewInsForm({ ...newInsForm, lane: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+          <div className="form-field">
+            <label>Inspector Name</label>
+            <input
+              type="text"
+              value={newInsForm.inspector}
+              onChange={(e) => setNewInsForm({ ...newInsForm, inspector: e.target.value })}
+            />
+          </div>
+          <div className="form-field">
+            <label>Odometer</label>
+            <input
+              type="text"
+              placeholder="e.g. 42 km"
+              value={newInsForm.odometer}
+              onChange={(e) => setNewInsForm({ ...newInsForm, odometer: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, alignItems: 'end' }}>
+          <div className="form-field">
+            <label>Comment Angle</label>
+            <select
+              value={newInsForm.angle}
+              onChange={(e) => setNewInsForm({ ...newInsForm, angle: e.target.value })}
+            >
+              {ANGLE_OPTIONS.map((a) => (
+                <option key={a} value={a}>
+                  {a}
+                </option>
+              ))}
+            </select>
+          </div>
+          <label className="pi-dmg-checkbox" style={{ height: 38 }}>
+            <input
+              type="checkbox"
+              checked={newInsForm.isDamage}
+              onChange={(e) => setNewInsForm({ ...newInsForm, isDamage: e.target.checked })}
+            />
+            Flag as Damage
+          </label>
+        </div>
+
+        <div className="form-field">
+          <label>Check-in Comment / Damage Observation</label>
+          <input
+            type="text"
+            placeholder="e.g. No new dents observed on arrival / Scuff mark on left fender"
+            value={newInsForm.comment}
+            onChange={(e) => setNewInsForm({ ...newInsForm, comment: e.target.value })}
+          />
+        </div>
+        <div style={{ fontSize: 11.5, color: '#64748b' }}>
+          All 4 side angles (Front, Rear, Left, Right) will be attached automatically and can be replaced directly from the Images card.
+        </div>
+      </Modal>
 
       {/* Edit Vehicle Spec Modal */}
       <Modal

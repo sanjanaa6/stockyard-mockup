@@ -1,16 +1,29 @@
 import React, { useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { UserPlus, Search, ChevronDown, MoreHorizontal, Building2 } from 'lucide-react';
 import Modal from '../components/Modal.jsx';
 import { useAppState } from '../App.jsx';
 import { DRIVERS_DATA, BRANCHES } from '../data/mockData.js';
 
 export default function UsersRoles() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { users, setUsers, showToast } = useAppState();
-  const [tab, setTab] = useState('users');
+  const tab = searchParams.get('tab') === 'drivers' ? 'drivers' : 'users';
   const [query, setQuery] = useState('');
-  const [roleFilter, setRoleFilter] = useState('All Roles');
-  const [branchFilter, setBranchFilter] = useState('All Branches');
+  const roleFilter = searchParams.get('role') || 'All Roles';
+  const branchFilter = searchParams.get('branch') || 'All Branches';
   const [onboardOpen, setOnboardOpen] = useState(false);
+
+  const updateParam = (key, val, fallback) => {
+    const next = new URLSearchParams(searchParams);
+    if (!val || val === fallback) next.delete(key);
+    else next.set(key, val);
+    setSearchParams(next, { replace: true });
+  };
+
+  const setTab = (nextTab) => updateParam('tab', nextTab, 'users');
+  const setRoleFilter = (nextRole) => updateParam('role', nextRole, 'All Roles');
+  const setBranchFilter = (nextBranch) => updateParam('branch', nextBranch, 'All Branches');
   const [form, setForm] = useState({ name: '', role: 'Branch Security', branch: 'BOMMANAHALLI', phone: '' });
 
   const list = tab === 'users' ? users : DRIVERS_DATA;

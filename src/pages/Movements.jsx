@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeftRight,
   MapPin,
@@ -27,10 +27,28 @@ function moveBadgeClass(moveType) {
 
 export default function Movements() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { movements, selectedBranch } = useAppState();
   const [query, setQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState('All');
-  const [viewMode, setViewMode] = useState('table'); // 'table' | 'timeline'
+
+  const urlType = searchParams.get('type');
+  const typeFilter = MOVE_FILTER_TABS.includes(urlType) ? urlType : 'All';
+  const viewMode = searchParams.get('view') === 'timeline' ? 'timeline' : 'table';
+
+  const setTypeFilter = (nextType) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextType === 'All') next.delete('type');
+    else next.set('type', nextType);
+    setSearchParams(next, { replace: true });
+  };
+
+  const setViewMode = (nextView) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextView === 'table') next.delete('view');
+    else next.set('view', nextView);
+    setSearchParams(next, { replace: true });
+  };
+
   const [modalOpen, setModalOpen] = useState(false);
 
   const branchScoped = useMemo(() => {

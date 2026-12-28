@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   LayoutGrid,
   Car,
@@ -437,11 +437,33 @@ function DonutRingsTemplate({ yard, barColorForPct, onEditLane }) {
 
 export default function YardMap() {
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { yards, setYards, showToast } = useAppState();
-  const [selectedYardId, setSelectedYardId] = useState(
-    location.state?.yardId || 'banaswadi'
-  );
-  const [template, setTemplate] = useState('cards'); // 'cards' | 'bays' | 'blueprint' | 'bars' | 'donuts'
+
+  const urlYard = searchParams.get('yard');
+  const selectedYardId =
+    (urlYard && yards.some((y) => y.id === urlYard) ? urlYard : null) ||
+    location.state?.yardId ||
+    'banaswadi';
+
+  const urlTemplate = searchParams.get('template');
+  const template = VISUAL_TEMPLATES.some((t) => t.id === urlTemplate)
+    ? urlTemplate
+    : 'cards';
+
+  const setSelectedYardId = (id) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('yard', id);
+    setSearchParams(next, { replace: true });
+  };
+
+  const setTemplate = (tplId) => {
+    const next = new URLSearchParams(searchParams);
+    if (tplId === 'cards') next.delete('template');
+    else next.set('template', tplId);
+    setSearchParams(next, { replace: true });
+  };
+
   const [tplMenuOpen, setTplMenuOpen] = useState(false);
   const [addLaneOpen, setAddLaneOpen] = useState(false);
   const [editingLane, setEditingLane] = useState(null);

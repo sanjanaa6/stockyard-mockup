@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   KeyRound,
   LayoutGrid,
@@ -23,10 +24,18 @@ const KEY_KPIS = [
 ];
 
 export default function KeyManagement() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { showToast } = useAppState();
   const [query, setQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [showFilters, setShowFilters] = useState(false);
+  const statusFilter = searchParams.get('status') || 'All';
+  const [showFilters, setShowFilters] = useState(() => Boolean(searchParams.get('status')));
+
+  const setStatusFilter = (nextStatus) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextStatus === 'All') next.delete('status');
+    else next.set('status', nextStatus);
+    setSearchParams(next, { replace: true });
+  };
 
   const filtered = useMemo(() => {
     let rows = KEY_RECORDS;

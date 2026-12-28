@@ -34,32 +34,49 @@ export default function Inventory() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { vehicles, setVehicles, selectedBranch, showToast } = useAppState();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(() => searchParams.get('q') || '');
   const [typeFilter, setTypeFilter] = useState(() => {
     const param = searchParams.get('type');
     return CATEGORY_TABS.includes(param) ? param : 'All';
   });
-  const [statusFilter, setStatusFilter] = useState('All');
-  const [showFilters, setShowFilters] = useState(false);
+  const [statusFilter, setStatusFilter] = useState(() => searchParams.get('status') || 'All');
+  const [showFilters, setShowFilters] = useState(() => Boolean(searchParams.get('status')));
   const [sortCol, setSortCol] = useState(null);
   const [sortAsc, setSortAsc] = useState(true);
-  const [identifyOpen, setIdentifyOpen] = useState(false);
+  const identifyOpen = searchParams.get('new') === 'vehicle';
+
+  const setIdentifyOpen = (open) => {
+    const next = new URLSearchParams(searchParams);
+    if (open) next.set('new', 'vehicle');
+    else next.delete('new');
+    setSearchParams(next, { replace: true });
+  };
 
   useEffect(() => {
     const param = searchParams.get('type');
     if (param && CATEGORY_TABS.includes(param)) {
       setTypeFilter(param);
+    } else if (!param) {
+      setTypeFilter('All');
     }
+    const st = searchParams.get('status');
+    setStatusFilter(st || 'All');
   }, [searchParams]);
 
   const handleSelectType = (nextType) => {
     setTypeFilter(nextType);
-    if (nextType === 'All') {
-      searchParams.delete('type');
-      setSearchParams(searchParams, { replace: true });
-    } else {
-      setSearchParams({ type: nextType }, { replace: true });
-    }
+    const next = new URLSearchParams(searchParams);
+    if (nextType === 'All') next.delete('type');
+    else next.set('type', nextType);
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleSelectStatus = (nextStatus) => {
+    setStatusFilter(nextStatus);
+    const next = new URLSearchParams(searchParams);
+    if (nextStatus === 'All') next.delete('status');
+    else next.set('status', nextStatus);
+    setSearchParams(next, { replace: true });
   };
 
   const handleSort = (col) => {
@@ -240,7 +257,7 @@ export default function Inventory() {
                   ? { background: '#fef2f2', borderColor: '#dc2626', color: '#dc2626' }
                   : undefined
               }
-              onClick={() => setStatusFilter(st)}
+              onClick={() => handleSelectStatus(st)}
             >
               {st}
             </button>

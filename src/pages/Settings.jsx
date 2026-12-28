@@ -1,20 +1,31 @@
 import React, { useState, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import Modal from '../components/Modal.jsx';
 import { useAppState } from '../App.jsx';
 import { KEY_COLOUR_SOP } from '../data/mockData.js';
 
 const SETTINGS_TABS = [
-  'Branch Configuration',
-  'Yard Structure',
-  'Key Colour SOP',
-  'Lane - Model Rules',
-  'General',
+  { label: 'Branch Configuration', slug: 'branch-configuration' },
+  { label: 'Yard Structure', slug: 'yard-structure' },
+  { label: 'Key Colour SOP', slug: 'key-colour-sop' },
+  { label: 'Lane - Model Rules', slug: 'lane-model-rules' },
+  { label: 'General', slug: 'general' },
 ];
 
 export default function Settings() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { branches, setBranches, yards, showToast } = useAppState();
-  const [activeTab, setActiveTab] = useState('Branch Configuration');
+  const urlSlug = searchParams.get('tab');
+  const matchedTab = SETTINGS_TABS.find((t) => t.slug === urlSlug);
+  const activeTab = matchedTab ? matchedTab.label : 'Branch Configuration';
+
+  const setActiveTab = (tabObj) => {
+    const next = new URLSearchParams(searchParams);
+    if (tabObj.slug === 'branch-configuration') next.delete('tab');
+    else next.set('tab', tabObj.slug);
+    setSearchParams(next, { replace: true });
+  };
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -64,11 +75,11 @@ export default function Settings() {
       <aside className="settings-nav-card" aria-label="Settings sections">
         {SETTINGS_TABS.map((t) => (
           <button
-            key={t}
-            className={`settings-nav-item ${activeTab === t ? 'active' : ''}`}
+            key={t.slug}
+            className={`settings-nav-item ${activeTab === t.label ? 'active' : ''}`}
             onClick={() => setActiveTab(t)}
           >
-            {t}
+            {t.label}
           </button>
         ))}
       </aside>

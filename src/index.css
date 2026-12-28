@@ -2042,7 +2042,7 @@ button, input, select, textarea {
 
 .vd-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 316px;
+  grid-template-columns: minmax(0, 1fr) 292px;
   gap: 18px;
   align-items: start;
 }
@@ -2317,7 +2317,7 @@ button, input, select, textarea {
 }
 
 .vd-tab-panel {
-  padding: 20px 22px 24px;
+  padding: 20px 18px 24px;
 }
 
 .vd-overview-grid {
@@ -3880,4 +3880,495 @@ button, input, select, textarea {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+/* ===================================================
+   MINIMAL VEHICLE HERO + 3-CARD PHOTO INSPECTION
+   =================================================== */
+.vd-hero-placeholder {
+  position: relative;
+  height: 196px;
+  background: #f8fafc;
+  border: 1px solid #e9edf3;
+  border-radius: 14px;
+  box-shadow: var(--card-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vd-hero-inspect-link {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+  font-size: 11.2px;
+  font-weight: 600;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.vd-hero-inspect-link:hover {
+  border-color: #cbd5e1;
+  background: #f1f5f9;
+}
+
+.vd-hero-dmg-dot {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.vd-hero-center-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  color: #94a3b8;
+  font-size: 13.5px;
+}
+
+.vd-hero-view-link {
+  border: none;
+  background: transparent;
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vd-hero-view-link:hover {
+  text-decoration: underline;
+}
+
+/* Dynamic Damage Banner */
+button.vd-damage-banner {
+  width: 100%;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.vd-damage-banner.has-damage {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+
+/* 3-Card History Layout (Check-in | Images | Comments) */
+.pi-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pi-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pi-sub {
+  margin: 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.pi-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.pi-entry-grid {
+  display: grid;
+  grid-template-columns: minmax(160px, 0.88fr) minmax(180px, 0.95fr) minmax(200px, 1.17fr);
+  gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1px solid #e9edf3;
+}
+
+.pi-entry-grid.latest {
+  background: #f9fbff;
+  border-color: #dbeafe;
+}
+
+.pi-card {
+  background: #ffffff;
+  border: 1px solid #e9edf3;
+  border-radius: 11px;
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pi-card-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #64748b;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.pi-latest-tag {
+  margin-left: auto;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 9.5px;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+.pi-count-pill {
+  margin-left: auto;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+/* Card 1: Check-in details */
+.pi-event-name {
+  font-size: 12.6px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 10px;
+  line-height: 1.25;
+}
+
+.pi-meta-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.pi-meta-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 11.5px;
+}
+
+.pi-meta-primary {
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 1.25;
+}
+
+.pi-meta-secondary {
+  font-size: 10.8px;
+  color: #64748b;
+  margin-top: 1px;
+}
+
+.pi-card-status-foot {
+  margin-top: 12px;
+  padding-top: 9px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.pi-dmg-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2.5px 7px;
+  border-radius: 999px;
+}
+
+.pi-dmg-status-pill.ok {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.pi-dmg-status-pill.warn {
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.pi-id-tag {
+  font-size: 10px;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+/* Card 2: 2x2 Inspection Images */
+.pi-img-grid-2x2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  flex: 1;
+}
+
+.pi-img-tile {
+  position: relative;
+  height: 76px;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 1.5px solid #e2e8f0;
+  background: #f1f5f9;
+}
+
+.pi-img-tile.has-damage {
+  border-color: #ef4444;
+}
+
+.pi-img-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  cursor: zoom-in;
+  transition: transform 0.18s ease;
+}
+
+.pi-img-tile:hover img {
+  transform: scale(1.04);
+}
+
+.pi-img-angle {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 1.5px 5.5px;
+  border-radius: 4px;
+}
+
+.pi-img-dmg-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #ef4444;
+  display: inline-block;
+}
+
+.pi-img-replace-btn {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 21px;
+  height: 21px;
+  border-radius: 5px;
+  border: none;
+  background: rgba(255, 255, 255, 0.9);
+  color: #334155;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.14s;
+}
+
+.pi-img-tile:hover .pi-img-replace-btn {
+  opacity: 1;
+}
+
+/* Card 3: Comments & Damage Notes */
+.pi-comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+}
+
+.pi-comment-item {
+  background: #f8fafc;
+  border: 1px solid #eef1f5;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.pi-comment-item.damage {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.pi-comment-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.pi-angle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3.5px;
+  font-size: 9.8px;
+  font-weight: 700;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.pi-angle-chip.damage {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.pi-comment-time {
+  font-size: 9.8px;
+  color: #94a3b8;
+}
+
+.pi-comment-text {
+  font-size: 11.6px;
+  color: #1e293b;
+  line-height: 1.38;
+}
+
+.pi-comment-author {
+  font-size: 10.2px;
+  color: #64748b;
+  margin-top: 3px;
+}
+
+.pi-comments-empty {
+  font-size: 11.5px;
+  color: #94a3b8;
+  padding: 12px 0;
+  text-align: center;
+}
+
+.pi-add-comment-trigger {
+  margin-top: 9px;
+  border: 1px dashed #cbd5e1;
+  background: #fafbfd;
+  color: #475569;
+  font-size: 11.2px;
+  font-weight: 600;
+  border-radius: 7px;
+  padding: 6px 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: border-color 0.14s, color 0.14s, background 0.14s;
+}
+
+.pi-add-comment-trigger:hover {
+  border-color: #dc2626;
+  color: #dc2626;
+  background: #fef2f2;
+}
+
+.pi-comment-composer {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pi-composer-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pi-composer-controls select {
+  height: 28px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 11.2px;
+  padding: 0 7px;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+.pi-dmg-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.2px;
+  font-weight: 600;
+  color: #dc2626;
+  cursor: pointer;
+}
+
+.pi-composer-input-row {
+  display: flex;
+  gap: 6px;
+}
+
+.pi-composer-input-row input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  outline: none;
+}
+
+.pi-composer-input-row input:focus {
+  border-color: #dc2626;
+}
+
+.pi-send-btn {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 6px;
+  background: #dc2626;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.pi-send-btn:hover {
+  background: #b91c1c;
+}
+
+@media (max-width: 1100px) {
+  .pi-entry-grid {
+    grid-template-columns: 1fr;
+  }
 }
