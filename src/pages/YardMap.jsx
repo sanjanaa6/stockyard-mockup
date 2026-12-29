@@ -220,7 +220,13 @@ function BlueprintTemplate({ yard, barColorForPct, onEditLane }) {
         </div>
         <div className="bp-legend tabular-nums">
           <span className="bp-leg-item">
-            <span className="bp-leg-box occ" /> Occupied ({yard.occupied})
+            <span className="bp-leg-box occ-green" /> Available
+          </span>
+          <span className="bp-leg-item">
+            <span className="bp-leg-box occ-amber" /> Near full
+          </span>
+          <span className="bp-leg-item">
+            <span className="bp-leg-box occ-red" /> Critical
           </span>
           <span className="bp-leg-item">
             <span className="bp-leg-box free" /> Open ({Math.max(0, yard.capacity - yard.occupied)})
@@ -241,6 +247,8 @@ function BlueprintTemplate({ yard, barColorForPct, onEditLane }) {
           const pct = lane.capacity ? Math.round((lane.occupied / lane.capacity) * 100) : 0;
           const avail = Math.max(0, lane.capacity - lane.occupied);
           const color = barColorForPct(pct);
+          const bgTint =
+            pct >= 90 ? '#fef2f2' : pct >= 75 ? '#fffbeb' : '#ecfdf5';
           const prefix = lanePrefix(lane.badge);
 
           return (
@@ -251,7 +259,8 @@ function BlueprintTemplate({ yard, barColorForPct, onEditLane }) {
                   <div className="bp-zone-model">{lane.model}</div>
                   <div className="bp-zone-stats tabular-nums">
                     <span style={{ color }}>{lane.occupied} occ</span>
-                    <span> / {avail} free</span>
+                    <span style={{ color: '#94a3b8' }}> · </span>
+                    <span style={{ color: '#334155' }}>{avail} free</span>
                   </div>
                   <button
                     type="button"
@@ -262,24 +271,32 @@ function BlueprintTemplate({ yard, barColorForPct, onEditLane }) {
                   </button>
                 </div>
 
-                <div className="bp-stalls-wrap">
+                <div className="bp-stalls-grid">
                   {Array.from({ length: lane.capacity }).map((_, idx) => {
                     const isOcc = idx < lane.occupied;
+                    const slotNum = String(idx + 1).padStart(2, '0');
                     return (
                       <div
                         key={idx}
                         className={`bp-stall ${isOcc ? 'occ' : 'free'}`}
                         style={
                           isOcc
-                            ? { borderColor: color, background: `${color}30` }
+                            ? { borderColor: color, background: bgTint }
                             : undefined
                         }
-                        title={`${lane.badge} · Stall ${prefix}-${String(idx + 1).padStart(2, '0')} — ${isOcc ? 'Occupied' : 'Open'}`}
+                        title={`${lane.badge} · Stall ${prefix}-${slotNum} — ${isOcc ? `Occupied (${lane.model})` : 'Open / Free Space'}`}
                       >
+                        {isOcc ? (
+                          <span className="bp-car-pill" style={{ background: color }} />
+                        ) : (
+                          <span className="bp-empty-line" />
+                        )}
                         <span
-                          className="bp-stall-body"
-                          style={isOcc ? { background: color } : undefined}
-                        />
+                          className="bp-stall-num tabular-nums"
+                          style={isOcc ? { color: '#0f172a' } : undefined}
+                        >
+                          {slotNum}
+                        </span>
                       </div>
                     );
                   })}

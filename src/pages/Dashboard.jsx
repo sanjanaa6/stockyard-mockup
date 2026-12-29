@@ -26,6 +26,7 @@ import VehicleIdentifyModal from '../components/VehicleIdentifyModal.jsx';
 import { useAppState } from '../App.jsx';
 
 const KPI_CARDS = [
+  // Row 1: Stock Total → Live Stock = In Yard + In Transit
   {
     label: 'TOTAL VEHICLES',
     value: '1,053',
@@ -54,15 +55,6 @@ const KPI_CARDS = [
     Icon: Warehouse,
   },
   {
-    label: 'ORDERED',
-    value: '0',
-    sub: '0% of total stock',
-    pct: 0,
-    color: '#2563eb',
-    bg: '#dbeafe',
-    Icon: ClipboardList,
-  },
-  {
     label: 'IN TRANSIT',
     value: '9',
     sub: '1% of total stock',
@@ -71,15 +63,7 @@ const KPI_CARDS = [
     bg: '#fef3c7',
     Icon: Truck,
   },
-  {
-    label: 'MISSING KEYS',
-    value: '0',
-    sub: '0% of inventory',
-    pct: 0,
-    color: '#e11d48',
-    bg: '#ffe4e6',
-    Icon: KeyRound,
-  },
+  // Row 2: Capacity (under Total), Pipeline (under Live Stock), Attention alerts
   {
     label: 'AVAILABLE SLOTS',
     value: '1,073',
@@ -90,6 +74,15 @@ const KPI_CARDS = [
     Icon: LayoutGrid,
   },
   {
+    label: 'ORDERED',
+    value: '0',
+    sub: '0% of total stock',
+    pct: 0,
+    color: '#2563eb',
+    bg: '#dbeafe',
+    Icon: ClipboardList,
+  },
+  {
     label: 'AGING',
     value: '41',
     sub: '4% of stock',
@@ -98,6 +91,15 @@ const KPI_CARDS = [
     bg: '#fee2e2',
     Icon: Clock,
     attention: true,
+  },
+  {
+    label: 'MISSING KEYS',
+    value: '0',
+    sub: '0% of inventory',
+    pct: 0,
+    color: '#e11d48',
+    bg: '#ffe4e6',
+    Icon: KeyRound,
   },
 ];
 
